@@ -1,0 +1,177 @@
+use std::collections::VecDeque;
+use std::{collections::HashMap, num};
+
+const STARTING_LABEL: [u8; 3] = *b"you";
+const ENDING_LABEL: [u8; 3] = *b"out";
+
+macro_rules! bytes_to_str {
+    ($bytes:expr) => {
+        std::str::from_utf8($bytes).unwrap()
+    };
+}
+
+macro_rules! print_bytes {
+    ($prefix:expr, $bytes:expr) => {
+        let s = std::str::from_utf8($bytes).unwrap();
+        println!("{}{}", $prefix, s);
+    };
+}
+
+type NodeLabel = [u8; 3];
+
+pub struct Node {
+    pub label: NodeLabel,
+    pub children_labels: Vec<NodeLabel>,
+    pub parent_labels: Vec<NodeLabel>,
+    pub ways_to_get_here: Option<u64>,
+}
+
+pub struct Reactor {
+    nodes: HashMap<NodeLabel, Node>,
+    exploration_queue: VecDeque<NodeLabel>,
+}
+
+impl Node {
+    pub fn new(input: &str) -> Self {
+        let label: NodeLabel = Self::extract_node_label_from_str(input, 0);
+
+        let num_of_children = input.len() / 4 - 1;
+        let mut children_labels: Vec<NodeLabel> = Vec::with_capacity(num_of_children);
+        for i in 0..num_of_children {
+            children_labels.push(Self::extract_node_label_from_str(input, 5 + 4 * i));
+        }
+        Self {
+            label,
+            children_labels,
+            parent_labels: Vec::new(),
+            ways_to_get_here: None,
+        }
+    }
+
+    fn extract_node_label_from_str(input: &str, start: usize) -> NodeLabel {
+        input.as_bytes()[start..(start + 3)].try_into().unwrap()
+    }
+
+    #[inline(always)]
+    pub fn is_explored(&self) -> bool {
+        self.ways_to_get_here.is_some()
+    }
+
+    #[inline(always)]
+    pub fn is_not_explored(&self) -> bool {
+        self.ways_to_get_here.is_none()
+    }
+}
+
+impl Reactor {
+    pub fn new(input: &str) -> Self {
+        let mut nodes: HashMap<NodeLabel, Node> = HashMap::new();
+        let mut links: Vec<(NodeLabel, Vec<NodeLabel>)> = Vec::new();
+
+        for line in input.lines() {
+            let new_node = Node::new(line);
+
+            let children_labels = new_node.children_labels.clone();
+            let node_label = new_node.label;
+            links.push((node_label, children_labels));
+
+            nodes.insert(new_node.label, new_node);
+        }
+        // Insert a dummy out node
+        nodes.insert(ENDING_LABEL, Node::new("out: "));
+
+        // Ensure every child knows their parents
+        for (parent, children) in links {
+            for child_label in children {
+                nodes
+                    .get_mut(&child_label)
+                    .unwrap()
+                    .parent_labels
+                    .push(parent);
+            }
+        }
+
+        // Starting node is the only one with a ways to get here value
+        nodes.get_mut(&STARTING_LABEL).unwrap().ways_to_get_here = Some(1);
+
+        // TODO: This constant reallocation is probably going to cost me
+        let mut exploration_queue: VecDeque<NodeLabel> = VecDeque::new();
+        exploration_queue.push_back(STARTING_LABEL);
+
+        Self {
+            nodes,
+            exploration_queue,
+        }
+    }
+
+    pub fn explore(&mut self) {
+        while let Some(curr_node_label) = self.exploration_queue.pop_front() {
+            // println!("Queue contains: ");
+            // for node_label in &self.exploration_queue {
+            //     print_bytes!("   ", node_label);
+            // }
+            // print_bytes!("Exploring:", &curr_node_label);
+            let curr_node = self.nodes.get(&curr_node_label).unwrap();
+
+            // TODO: EXPENSIVE!!!! Fix later
+            for child in &curr_node.children_labels {
+                if !self.exploration_queue.contains(child) {
+                    self.exploration_queue.push_back(*child);
+                }
+            }
+
+            // This node knows how many ways you can get there. Move on
+            if curr_node.is_explored() {
+                continue;
+            }
+
+            let mut curr_node_can_be_explored = true;
+            let mut combined_parent_possibilities = 0u64;
+
+            for parent_node_label in &curr_node.parent_labels {
+                let parent_node = self.nodes.get(parent_node_label).unwrap();
+                if parent_node.is_not_explored() {
+                    self.exploration_queue.push_front(*parent_node_label);
+                    curr_node_can_be_explored = false;
+                } else {
+                    combined_parent_possibilities += parent_node.ways_to_get_here.unwrap();
+                }
+            }
+
+            if curr_node_can_be_explored {
+                self.nodes
+                    .get_mut(&curr_node_label)
+                    .unwrap()
+                    .ways_to_get_here = Some(combined_parent_possibilities);
+            }
+        }
+    }
+
+    pub fn paths_out(&self) -> u64 {
+        // for node in &self.nodes {
+        //     dbg!(bytes_to_str!(&node.1.label));
+        //     dbg!(&node.1.ways_to_get_here);
+        //     for child in &node.1.parent_labels {
+        //         dbg!(bytes_to_str!(child));
+        //     }
+        // }
+        self.nodes
+            .get(&ENDING_LABEL)
+            .unwrap()
+            .ways_to_get_here
+            .unwrap()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parsing_nodes() {
+        let test_node = Node::new("aaa: bbb ccc ddd eee");
+        assert_eq!(test_node.label, [b'a', b'a', b'a']);
+        assert_eq!(test_node.children_labels[0], [b'b', b'b', b'b']);
+        assert_eq!(test_node.children_labels[3], [b'e', b'e', b'e']);
+    }
+}
