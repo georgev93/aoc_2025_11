@@ -1,7 +1,6 @@
 use std::collections::VecDeque;
 use std::{collections::HashMap, num};
 
-const STARTING_LABEL: [u8; 3] = *b"you";
 const ENDING_LABEL: [u8; 3] = *b"out";
 
 macro_rules! bytes_to_str {
@@ -14,6 +13,24 @@ macro_rules! print_bytes {
     ($prefix:expr, $bytes:expr) => {
         let s = std::str::from_utf8($bytes).unwrap();
         println!("{}{}", $prefix, s);
+    };
+}
+
+macro_rules! add_options {
+    ($local:expr, $input:expr) => {
+        match $local {
+            None => $local = $input,
+            Some(curr_val) => $local = Some($input.unwrap() + curr_val),
+        }
+    };
+}
+
+macro_rules! add_to_option {
+    ($local:expr, $input:expr) => {
+        match $local {
+            None => $local = Some($input),
+            Some(curr_val) => $local = Some($input + curr_val),
+        }
     };
 }
 
@@ -61,10 +78,14 @@ impl Node {
     pub fn is_not_explored(&self) -> bool {
         self.ways_to_get_here.is_none()
     }
+
+    pub fn learn_about_parents(&mut self, other: u64) {
+        add_to_option!(self.ways_to_get_here, other);
+    }
 }
 
 impl Reactor {
-    pub fn new(input: &str) -> Self {
+    pub fn new(input: &str, start: NodeLabel) -> Self {
         let mut nodes: HashMap<NodeLabel, Node> = HashMap::new();
         let mut links: Vec<(NodeLabel, Vec<NodeLabel>)> = Vec::new();
 
@@ -92,11 +113,11 @@ impl Reactor {
         }
 
         // Starting node is the only one with a ways to get here value
-        nodes.get_mut(&STARTING_LABEL).unwrap().ways_to_get_here = Some(1);
+        nodes.get_mut(&start).unwrap().ways_to_get_here = Some(1);
 
         // TODO: This constant reallocation is probably going to cost me
         let mut exploration_queue: VecDeque<NodeLabel> = VecDeque::new();
-        exploration_queue.push_back(STARTING_LABEL);
+        exploration_queue.push_back(start);
 
         Self {
             nodes,
@@ -142,7 +163,7 @@ impl Reactor {
                 self.nodes
                     .get_mut(&curr_node_label)
                     .unwrap()
-                    .ways_to_get_here = Some(combined_parent_possibilities);
+                    .learn_about_parents(combined_parent_possibilities);
             }
         }
     }

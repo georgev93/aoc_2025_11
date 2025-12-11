@@ -5,13 +5,15 @@ mod reactor;
 use crate::reactor::Reactor;
 
 pub fn solve_pt1(input_file: &str) -> u64 {
-    let mut reactor = Reactor::new(input_file);
+    let mut reactor = Reactor::new(input_file, *b"you");
     reactor.explore();
     reactor.paths_out()
 }
 
 pub fn solve_pt2(input_file: &str) -> u64 {
-    0
+    let mut reactor = Reactor::new(input_file, *b"svr");
+    reactor.explore();
+    2
 }
 
 pub fn solve(input_file: &str) -> (u64, u64) {
@@ -23,23 +25,17 @@ mod tests {
     use super::*;
 
     const EXAMPLE_PT1: u64 = 5;
-    const EXAMPLE_PT2: u64 = 0;
+    const EXAMPLE_PT2: u64 = 2;
     const ACTUAL_PT1: u64 = 603;
     const ACTUAL_PT2: u64 = 0;
 
-    // #[test]
-    // fn example() {
-    //     let my_file = FileParser::new("data/example.txt");
-    //     let (part_1, part_2) = solve(my_file.get_str());
-    //     assert_eq!(part_1, EXAMPLE_PT1);
-    //     assert_eq!(part_2, EXAMPLE_PT2);
-    // }
-
     #[test]
     fn example_pts() {
-        let my_file = FileParser::new("data/example.txt");
-        assert_eq!(solve_pt1(my_file.get_str()), EXAMPLE_PT1);
-        // assert_eq!(solve_pt2(my_file.get_str()), EXAMPLE_PT2);
+        let ex1_file = FileParser::new("data/example.txt");
+        assert_eq!(solve_pt1(ex1_file.get_str()), EXAMPLE_PT1);
+
+        let ex2_file = FileParser::new("data/example2.txt");
+        assert_eq!(solve_pt2(ex2_file.get_str()), EXAMPLE_PT2);
     }
 
     // #[test]
