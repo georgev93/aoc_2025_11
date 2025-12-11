@@ -1,7 +1,14 @@
+use nalgebra::{Vector3, vector};
 use std::collections::VecDeque;
 use std::{collections::HashMap, num};
 
 const ENDING_LABEL: [u8; 3] = *b"out";
+
+const FFT: usize = 0;
+const DAC: usize = 1;
+const BOTH: usize = 2;
+
+type SpecificKnowledge = Vector3<u64>;
 
 macro_rules! bytes_to_str {
     ($bytes:expr) => {
@@ -36,11 +43,13 @@ macro_rules! add_to_option {
 
 type NodeLabel = [u8; 3];
 
+#[derive(Debug)]
 pub struct Node {
     pub label: NodeLabel,
     pub children_labels: Vec<NodeLabel>,
     pub parent_labels: Vec<NodeLabel>,
     pub ways_to_get_here: Option<u64>,
+    pub specific_knowledge: SpecificKnowledge,
 }
 
 pub struct Reactor {
@@ -62,6 +71,7 @@ impl Node {
             children_labels,
             parent_labels: Vec::new(),
             ways_to_get_here: None,
+            specific_knowledge: vector![0, 0, 0],
         }
     }
 
@@ -79,8 +89,21 @@ impl Node {
         self.ways_to_get_here.is_none()
     }
 
-    pub fn learn_about_parents(&mut self, other: u64) {
-        add_to_option!(self.ways_to_get_here, other);
+    pub fn learn_about_parents(&mut self, ways: u64, specific_knowledge: &SpecificKnowledge) {
+        add_to_option!(self.ways_to_get_here, ways);
+
+        print_bytes!("Child is learning: ", &self.label);
+        dbg!(self.specific_knowledge);
+
+        self.specific_knowledge += specific_knowledge;
+
+        if self.specific_knowledge[BOTH] == 0
+            && (self.specific_knowledge[FFT] * self.specific_knowledge[DAC] != 0)
+        {
+            self.specific_knowledge[BOTH] = 1;
+        }
+
+        dbg!(self.specific_knowledge);
     }
 }
 
@@ -115,6 +138,14 @@ impl Reactor {
         // Starting node is the only one with a ways to get here value
         nodes.get_mut(&start).unwrap().ways_to_get_here = Some(1);
 
+        if let Some(dac_node) = nodes.get_mut(b"dac") {
+            dac_node.specific_knowledge[DAC] = 1;
+        }
+
+        if let Some(fft_node) = nodes.get_mut(b"fft") {
+            fft_node.specific_knowledge[FFT] = 1;
+        }
+
         // TODO: This constant reallocation is probably going to cost me
         let mut exploration_queue: VecDeque<NodeLabel> = VecDeque::new();
         exploration_queue.push_back(start);
@@ -148,6 +179,7 @@ impl Reactor {
 
             let mut curr_node_can_be_explored = true;
             let mut combined_parent_possibilities = 0u64;
+            let mut combined_parent_specific_knowledge: SpecificKnowledge = vector![0, 0, 0];
 
             for parent_node_label in &curr_node.parent_labels {
                 let parent_node = self.nodes.get(parent_node_label).unwrap();
@@ -156,6 +188,7 @@ impl Reactor {
                     curr_node_can_be_explored = false;
                 } else {
                     combined_parent_possibilities += parent_node.ways_to_get_here.unwrap();
+                    combined_parent_specific_knowledge += parent_node.specific_knowledge;
                 }
             }
 
@@ -163,7 +196,10 @@ impl Reactor {
                 self.nodes
                     .get_mut(&curr_node_label)
                     .unwrap()
-                    .learn_about_parents(combined_parent_possibilities);
+                    .learn_about_parents(
+                        combined_parent_possibilities,
+                        &combined_parent_specific_knowledge,
+                    );
             }
         }
     }
@@ -181,6 +217,18 @@ impl Reactor {
             .unwrap()
             .ways_to_get_here
             .unwrap()
+    }
+
+    pub fn paths_out_with_dac_and_fft(&self) -> u64 {
+        // for node in &self.nodes {
+        //     dbg!(bytes_to_str!(&node.1.label));
+        //     dbg!(&node.1.ways_to_get_here);
+        //     for child in &node.1.parent_labels {
+        //         dbg!(bytes_to_str!(child));
+        //     }
+        // }
+        dbg!(self.nodes.get(&ENDING_LABEL).unwrap());
+        self.nodes.get(&ENDING_LABEL).unwrap().specific_knowledge[BOTH]
     }
 }
 

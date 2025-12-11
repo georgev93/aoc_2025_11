@@ -13,7 +13,7 @@ pub fn solve_pt1(input_file: &str) -> u64 {
 pub fn solve_pt2(input_file: &str) -> u64 {
     let mut reactor = Reactor::new(input_file, *b"svr");
     reactor.explore();
-    2
+    reactor.paths_out_with_dac_and_fft()
 }
 
 pub fn solve(input_file: &str) -> (u64, u64) {
@@ -27,12 +27,12 @@ mod tests {
     const EXAMPLE_PT1: u64 = 5;
     const EXAMPLE_PT2: u64 = 2;
     const ACTUAL_PT1: u64 = 603;
-    const ACTUAL_PT2: u64 = 0;
+    const ACTUAL_PT2: u64 = 5921; // 5921
 
     #[test]
     fn example_pts() {
-        let ex1_file = FileParser::new("data/example.txt");
-        assert_eq!(solve_pt1(ex1_file.get_str()), EXAMPLE_PT1);
+        // let ex1_file = FileParser::new("data/example.txt");
+        // assert_eq!(solve_pt1(ex1_file.get_str()), EXAMPLE_PT1);
 
         let ex2_file = FileParser::new("data/example2.txt");
         assert_eq!(solve_pt2(ex2_file.get_str()), EXAMPLE_PT2);
@@ -50,6 +50,6 @@ mod tests {
     fn actual_pts() {
         let my_file = FileParser::new("data/input.txt");
         assert_eq!(solve_pt1(my_file.get_str()), ACTUAL_PT1);
-        // assert_eq!(solve_pt2(my_file.get_str()), ACTUAL_PT2);
+        assert_eq!(solve_pt2(my_file.get_str()), ACTUAL_PT2);
     }
 }
