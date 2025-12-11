@@ -164,6 +164,24 @@ impl Reactor {
     }
 
     pub fn explore(&mut self) {
+        let starting_clone = self.exploration_queue[0];
+        while let Some(curr_node_label) = self.exploration_queue.pop_front() {
+            let curr_node = self.nodes.get(&curr_node_label).unwrap();
+
+            let parents = curr_node.parent_labels.clone();
+
+            for parent in &parents {
+                self.nodes.get_mut(parent).unwrap().ways_to_get_here = Some(0);
+                let grandparents = self.nodes.get(parent).unwrap().parent_labels.clone();
+                for grandparent in grandparents {
+                    if !self.exploration_queue.contains(&grandparent) {
+                        self.exploration_queue.push_back(grandparent);
+                    }
+                }
+            }
+        }
+        self.exploration_queue.push_front(starting_clone);
+
         while let Some(curr_node_label) = self.exploration_queue.pop_front() {
             let curr_node = self.nodes.get(&curr_node_label).unwrap();
 
