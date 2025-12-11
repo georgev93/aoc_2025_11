@@ -91,37 +91,18 @@ impl Node {
         self.ways_to_get_here.is_none()
     }
 
-    pub fn learn_about_parents(&mut self, ways: u64) {
+    pub fn learn_about_parents(&mut self, mut specific_knowledge: SpecificKnowledge, ways: u64) {
         add_to_option!(self.ways_to_get_here, ways);
-    }
-
-    pub fn learn_about_parents_specific_knowledge(
-        &mut self,
-        mut specific_knowledge: SpecificKnowledge,
-    ) {
-        // print_bytes!("=====================Child is learning: ", &self.label);
-        // println!("Current knowledge");
-        // dbg!(self.specific_knowledge);
-        // println!("Incoming knowledge");
-        // dbg!(specific_knowledge);
 
         if self.is_dac {
             specific_knowledge[BOTH] += specific_knowledge[FFT];
+            specific_knowledge[DAC] += ways;
         } else if self.is_fft {
             specific_knowledge[BOTH] += specific_knowledge[DAC];
+            specific_knowledge[FFT] += ways;
         }
 
-        // if (specific_knowledge[BOTH] == 0)
-        //     && (((self.specific_knowledge[FFT] != 0) && (specific_knowledge[DAC] != 0))
-        //         || ((self.specific_knowledge[DAC] != 0) && (specific_knowledge[FFT] != 0)))
-        // {
-        //     dbg!(specific_knowledge[BOTH]);
-        //     println!("MERGE HAS HAPPENED!!!");
-        //     self.specific_knowledge[BOTH] += 1;
-        // }
-
         self.specific_knowledge += specific_knowledge;
-        // dbg!(self.specific_knowledge);
     }
 }
 
@@ -145,7 +126,6 @@ impl Reactor {
 
         // Insert a dummy out node if needed
         nodes.entry(end).or_insert_with(|| {
-            println!("INSERTING");
             let mut dummy_node = Node::new("out: ");
             dummy_node.label = end;
             dummy_node
@@ -153,9 +133,7 @@ impl Reactor {
 
         // Ensure every child knows their parents
         for (parent, children) in links {
-            // print_bytes!("Parent: ", &parent);
             for child_label in children {
-                // print_bytes!("Child: ", &child_label);
                 nodes
                     .get_mut(&child_label)
                     .unwrap()
@@ -168,12 +146,10 @@ impl Reactor {
         nodes.get_mut(&start).unwrap().ways_to_get_here = Some(1);
 
         if let Some(dac_node) = nodes.get_mut(b"dac") {
-            dac_node.specific_knowledge[DAC] = 1;
             dac_node.is_dac = true;
         }
 
         if let Some(fft_node) = nodes.get_mut(b"fft") {
-            fft_node.specific_knowledge[FFT] = 1;
             fft_node.is_fft = true;
         }
 
@@ -189,11 +165,6 @@ impl Reactor {
 
     pub fn explore(&mut self) {
         while let Some(curr_node_label) = self.exploration_queue.pop_front() {
-            // println!("Queue contains: ");
-            // for node_label in &self.exploration_queue {
-            //     print_bytes!("   ", node_label);
-            // }
-            // print_bytes!("Exploring:", &curr_node_label);
             let curr_node = self.nodes.get(&curr_node_label).unwrap();
 
             // TODO: EXPENSIVE!!!! Fix later
@@ -209,52 +180,40 @@ impl Reactor {
             }
 
             let mut curr_node_can_be_explored = true;
-            let mut combined_parent_possibilities = 0u64;
-            let mut parent_specific_knowledge_vec: Vec<SpecificKnowledge> = vec![];
+            let mut parent_knowledge_vec: Vec<(SpecificKnowledge, u64)> = vec![];
 
             for parent_node_label in &curr_node.parent_labels {
                 let parent_node = self.nodes.get(parent_node_label).unwrap();
-                // println!("Examining Parent");
-                // dbg!(parent_node);
                 if parent_node.is_not_explored() {
                     self.exploration_queue.push_front(*parent_node_label);
                     curr_node_can_be_explored = false;
                 } else {
-                    combined_parent_possibilities += parent_node.ways_to_get_here.unwrap();
-                    parent_specific_knowledge_vec.push(parent_node.specific_knowledge);
+                    parent_knowledge_vec.push((
+                        parent_node.specific_knowledge,
+                        parent_node.ways_to_get_here.unwrap(),
+                    ));
                 }
             }
 
             if curr_node_can_be_explored {
                 let curr_node = self.nodes.get_mut(&curr_node_label).unwrap();
-                curr_node.learn_about_parents(combined_parent_possibilities);
-                for parent_specific_knowledge in parent_specific_knowledge_vec {
-                    curr_node.learn_about_parents_specific_knowledge(parent_specific_knowledge);
+
+                if parent_knowledge_vec.is_empty() {
+                    curr_node.ways_to_get_here = Some(0);
+                }
+
+                for (parent_specific_knowledge, parent_ways) in parent_knowledge_vec.iter() {
+                    curr_node.learn_about_parents(*parent_specific_knowledge, *parent_ways);
                 }
             }
         }
     }
 
     pub fn paths_to(&self, end: NodeLabel) -> u64 {
-        // for node in &self.nodes {
-        //     dbg!(bytes_to_str!(&node.1.label));
-        //     dbg!(&node.1.ways_to_get_here);
-        //     for child in &node.1.parent_labels {
-        //         dbg!(bytes_to_str!(child));
-        //     }
-        // }
         self.nodes.get(&end).unwrap().ways_to_get_here.unwrap()
     }
 
     pub fn paths_to_with_dac_and_fft(&self, end: NodeLabel) -> u64 {
-        // for node in &self.nodes {
-        //     dbg!(bytes_to_str!(&node.1.label));
-        //     dbg!(&node.1.ways_to_get_here);
-        //     for child in &node.1.parent_labels {
-        //         dbg!(bytes_to_str!(child));
-        //     }
-        // }
-        dbg!(self.nodes.get(&end).unwrap());
         self.nodes.get(&end).unwrap().specific_knowledge[BOTH]
     }
 }

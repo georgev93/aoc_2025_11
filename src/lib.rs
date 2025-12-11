@@ -17,7 +17,15 @@ pub fn solve_pt2(input_file: &str) -> u64 {
 }
 
 pub fn solve(input_file: &str) -> (u64, u64) {
-    (0, 0)
+    let mut reactor2 = Reactor::new(input_file, *b"you", *b"out");
+    reactor2.explore();
+    let pt1 = reactor2.paths_to(*b"out");
+
+    let mut reactor2 = Reactor::new(input_file, *b"svr", *b"out");
+    reactor2.explore();
+    let pt2 = reactor2.paths_to_with_dac_and_fft(*b"out");
+
+    (pt1, pt2)
 }
 
 #[cfg(test)]
@@ -27,7 +35,7 @@ mod tests {
     const EXAMPLE_PT1: u64 = 5;
     const EXAMPLE_PT2: u64 = 2;
     const ACTUAL_PT1: u64 = 603;
-    const ACTUAL_PT2: u64 = 91008505502;
+    const ACTUAL_PT2: u64 = 380961604031372;
 
     const SVR_TO_DAC: u64 = 1176248291962;
     const SVR_TO_FFT: u64 = 4186;
@@ -44,27 +52,26 @@ mod tests {
         assert_eq!(solve_pt2(ex2_file.get_str()), EXAMPLE_PT2);
     }
 
-    // #[test]
-    // fn actual() {
-    //     let my_file = FileParser::new("data/input.txt");
-    //     let (part_1, part_2) = solve(my_file.get_str());
-    //     assert_eq!(part_1, ACTUAL_PT1);
-    //     assert_eq!(part_2, ACTUAL_PT2);
-    // }
-    //
-    // #[test]
-    // fn actual_pts() {
-    //     let my_file = FileParser::new("data/input.txt");
-    //     assert_eq!(solve_pt1(my_file.get_str()), ACTUAL_PT1);
-    //     // assert!(solve_pt2(my_file.get_str()) > ACTUAL_PT2);
-    //     assert_eq!(solve_pt2(my_file.get_str()), ACTUAL_PT2);
-    // }
+    #[test]
+    fn actual() {
+        let my_file = FileParser::new("data/input.txt");
+        let (part_1, part_2) = solve(my_file.get_str());
+        assert_eq!(part_1, ACTUAL_PT1);
+        assert_eq!(part_2, ACTUAL_PT2);
+    }
 
-    // #[test]
-    // fn my_tests() {
-    //     let my_file = FileParser::new("data/my_example.txt");
-    //     assert_eq!(solve_pt2(my_file.get_str()), 0);
-    // }
+    #[test]
+    fn actual_pts() {
+        let my_file = FileParser::new("data/input.txt");
+        assert_eq!(solve_pt1(my_file.get_str()), ACTUAL_PT1);
+        assert_eq!(solve_pt2(my_file.get_str()), ACTUAL_PT2);
+    }
+
+    #[test]
+    fn my_tests() {
+        let my_file = FileParser::new("data/my_example.txt");
+        assert_eq!(solve_pt2(my_file.get_str()), 0);
+    }
 
     #[test]
     fn inspection() {
