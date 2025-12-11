@@ -50,6 +50,8 @@ pub struct Node {
     pub parent_labels: Vec<NodeLabel>,
     pub ways_to_get_here: Option<u64>,
     pub specific_knowledge: SpecificKnowledge,
+    pub is_dac: bool,
+    pub is_fft: bool,
 }
 
 pub struct Reactor {
@@ -72,6 +74,8 @@ impl Node {
             parent_labels: Vec::new(),
             ways_to_get_here: None,
             specific_knowledge: vector![0, 0, 0],
+            is_dac: false,
+            is_fft: false,
         }
     }
 
@@ -95,22 +99,31 @@ impl Node {
 
     pub fn learn_about_parents_specific_knowledge(
         &mut self,
-        specific_knowledge: &SpecificKnowledge,
+        mut specific_knowledge: SpecificKnowledge,
     ) {
-        // print_bytes!("Child is learning: ", &self.label);
-        // dbg!(self.specific_knowledge);
+        print_bytes!("=====================Child is learning: ", &self.label);
+        println!("Current knowledge");
+        dbg!(self.specific_knowledge);
+        println!("Incoming knowledge");
+        dbg!(specific_knowledge);
 
-        if specific_knowledge[BOTH] == 0
-            && ((self.specific_knowledge[FFT] != 0) && (specific_knowledge[DAC] != 0))
-            || ((self.specific_knowledge[DAC] != 0) && (specific_knowledge[FFT] != 0))
-        {
-            println!("MERGE HAS HAPPENED!!!");
-            self.specific_knowledge[BOTH] += 1;
+        if self.is_dac {
+            specific_knowledge[BOTH] += specific_knowledge[FFT];
+        } else if self.is_fft {
+            specific_knowledge[BOTH] += specific_knowledge[DAC];
         }
 
-        self.specific_knowledge += specific_knowledge;
+        // if (specific_knowledge[BOTH] == 0)
+        //     && (((self.specific_knowledge[FFT] != 0) && (specific_knowledge[DAC] != 0))
+        //         || ((self.specific_knowledge[DAC] != 0) && (specific_knowledge[FFT] != 0)))
+        // {
+        //     dbg!(specific_knowledge[BOTH]);
+        //     println!("MERGE HAS HAPPENED!!!");
+        //     self.specific_knowledge[BOTH] += 1;
+        // }
 
-        // dbg!(self.specific_knowledge);
+        self.specific_knowledge += specific_knowledge;
+        dbg!(self.specific_knowledge);
     }
 }
 
@@ -147,10 +160,12 @@ impl Reactor {
 
         if let Some(dac_node) = nodes.get_mut(b"dac") {
             dac_node.specific_knowledge[DAC] = 1;
+            dac_node.is_dac = true;
         }
 
         if let Some(fft_node) = nodes.get_mut(b"fft") {
             fft_node.specific_knowledge[FFT] = 1;
+            fft_node.is_fft = true;
         }
 
         // TODO: This constant reallocation is probably going to cost me
@@ -186,10 +201,12 @@ impl Reactor {
 
             let mut curr_node_can_be_explored = true;
             let mut combined_parent_possibilities = 0u64;
-            let mut parent_specific_knowledge_vec: Vec<SpecificKnowledge> = vec![vector![0, 0, 0]];
+            let mut parent_specific_knowledge_vec: Vec<SpecificKnowledge> = vec![];
 
             for parent_node_label in &curr_node.parent_labels {
                 let parent_node = self.nodes.get(parent_node_label).unwrap();
+                // println!("Examining Parent");
+                // dbg!(parent_node);
                 if parent_node.is_not_explored() {
                     self.exploration_queue.push_front(*parent_node_label);
                     curr_node_can_be_explored = false;
@@ -203,7 +220,7 @@ impl Reactor {
                 let curr_node = self.nodes.get_mut(&curr_node_label).unwrap();
                 curr_node.learn_about_parents(combined_parent_possibilities);
                 for parent_specific_knowledge in parent_specific_knowledge_vec {
-                    curr_node.learn_about_parents_specific_knowledge(&parent_specific_knowledge);
+                    curr_node.learn_about_parents_specific_knowledge(parent_specific_knowledge);
                 }
             }
         }

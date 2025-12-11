@@ -27,7 +27,7 @@ mod tests {
     const EXAMPLE_PT1: u64 = 5;
     const EXAMPLE_PT2: u64 = 2;
     const ACTUAL_PT1: u64 = 603;
-    const ACTUAL_PT2: u64 = 42781;
+    const ACTUAL_PT2: u64 = 91008505502;
 
     #[test]
     fn example_pts() {
@@ -51,6 +51,12 @@ mod tests {
         let my_file = FileParser::new("data/input.txt");
         assert_eq!(solve_pt1(my_file.get_str()), ACTUAL_PT1);
         // assert!(solve_pt2(my_file.get_str()) > ACTUAL_PT2);
-        // assert_eq!(solve_pt2(my_file.get_str()), ACTUAL_PT2);
+        assert_eq!(solve_pt2(my_file.get_str()), ACTUAL_PT2);
+    }
+
+    #[test]
+    fn my_tests() {
+        let my_file = FileParser::new("data/my_example.txt");
+        assert_eq!(solve_pt2(my_file.get_str()), 0);
     }
 }

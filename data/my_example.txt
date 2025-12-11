@@ -1,0 +1,11 @@
+svr: fft dac
+fft: aaa bbb
+dac: ccc ddd
+aaa: eee
+bbb: fff
+ccc: eee
+ddd: ggg
+eee: out
+fff: hhh
+ggg: hhh
+hhh: out
