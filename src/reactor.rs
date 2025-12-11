@@ -89,21 +89,28 @@ impl Node {
         self.ways_to_get_here.is_none()
     }
 
-    pub fn learn_about_parents(&mut self, ways: u64, specific_knowledge: &SpecificKnowledge) {
+    pub fn learn_about_parents(&mut self, ways: u64) {
         add_to_option!(self.ways_to_get_here, ways);
+    }
 
-        print_bytes!("Child is learning: ", &self.label);
-        dbg!(self.specific_knowledge);
+    pub fn learn_about_parents_specific_knowledge(
+        &mut self,
+        specific_knowledge: &SpecificKnowledge,
+    ) {
+        // print_bytes!("Child is learning: ", &self.label);
+        // dbg!(self.specific_knowledge);
+
+        if specific_knowledge[BOTH] == 0
+            && ((self.specific_knowledge[FFT] != 0) && (specific_knowledge[DAC] != 0))
+            || ((self.specific_knowledge[DAC] != 0) && (specific_knowledge[FFT] != 0))
+        {
+            println!("MERGE HAS HAPPENED!!!");
+            self.specific_knowledge[BOTH] += 1;
+        }
 
         self.specific_knowledge += specific_knowledge;
 
-        if self.specific_knowledge[BOTH] == 0
-            && (self.specific_knowledge[FFT] * self.specific_knowledge[DAC] != 0)
-        {
-            self.specific_knowledge[BOTH] = 1;
-        }
-
-        dbg!(self.specific_knowledge);
+        // dbg!(self.specific_knowledge);
     }
 }
 
@@ -179,7 +186,7 @@ impl Reactor {
 
             let mut curr_node_can_be_explored = true;
             let mut combined_parent_possibilities = 0u64;
-            let mut combined_parent_specific_knowledge: SpecificKnowledge = vector![0, 0, 0];
+            let mut parent_specific_knowledge_vec: Vec<SpecificKnowledge> = vec![vector![0, 0, 0]];
 
             for parent_node_label in &curr_node.parent_labels {
                 let parent_node = self.nodes.get(parent_node_label).unwrap();
@@ -188,18 +195,16 @@ impl Reactor {
                     curr_node_can_be_explored = false;
                 } else {
                     combined_parent_possibilities += parent_node.ways_to_get_here.unwrap();
-                    combined_parent_specific_knowledge += parent_node.specific_knowledge;
+                    parent_specific_knowledge_vec.push(parent_node.specific_knowledge);
                 }
             }
 
             if curr_node_can_be_explored {
-                self.nodes
-                    .get_mut(&curr_node_label)
-                    .unwrap()
-                    .learn_about_parents(
-                        combined_parent_possibilities,
-                        &combined_parent_specific_knowledge,
-                    );
+                let curr_node = self.nodes.get_mut(&curr_node_label).unwrap();
+                curr_node.learn_about_parents(combined_parent_possibilities);
+                for parent_specific_knowledge in parent_specific_knowledge_vec {
+                    curr_node.learn_about_parents_specific_knowledge(&parent_specific_knowledge);
+                }
             }
         }
     }
