@@ -2,8 +2,6 @@ use nalgebra::{Vector3, vector};
 use std::collections::VecDeque;
 use std::{collections::HashMap, num};
 
-const ENDING_LABEL: [u8; 3] = *b"out";
-
 const FFT: usize = 0;
 const DAC: usize = 1;
 const BOTH: usize = 2;
@@ -101,11 +99,11 @@ impl Node {
         &mut self,
         mut specific_knowledge: SpecificKnowledge,
     ) {
-        print_bytes!("=====================Child is learning: ", &self.label);
-        println!("Current knowledge");
-        dbg!(self.specific_knowledge);
-        println!("Incoming knowledge");
-        dbg!(specific_knowledge);
+        // print_bytes!("=====================Child is learning: ", &self.label);
+        // println!("Current knowledge");
+        // dbg!(self.specific_knowledge);
+        // println!("Incoming knowledge");
+        // dbg!(specific_knowledge);
 
         if self.is_dac {
             specific_knowledge[BOTH] += specific_knowledge[FFT];
@@ -123,12 +121,12 @@ impl Node {
         // }
 
         self.specific_knowledge += specific_knowledge;
-        dbg!(self.specific_knowledge);
+        // dbg!(self.specific_knowledge);
     }
 }
 
 impl Reactor {
-    pub fn new(input: &str, start: NodeLabel) -> Self {
+    pub fn new(input: &str, start: NodeLabel, end: NodeLabel) -> Self {
         let mut nodes: HashMap<NodeLabel, Node> = HashMap::new();
         let mut links: Vec<(NodeLabel, Vec<NodeLabel>)> = Vec::new();
 
@@ -141,12 +139,23 @@ impl Reactor {
 
             nodes.insert(new_node.label, new_node);
         }
+
         // Insert a dummy out node
-        nodes.insert(ENDING_LABEL, Node::new("out: "));
+        nodes.insert(*b"out", Node::new("out: "));
+
+        // Insert a dummy out node if needed
+        nodes.entry(end).or_insert_with(|| {
+            println!("INSERTING");
+            let mut dummy_node = Node::new("out: ");
+            dummy_node.label = end;
+            dummy_node
+        });
 
         // Ensure every child knows their parents
         for (parent, children) in links {
+            // print_bytes!("Parent: ", &parent);
             for child_label in children {
+                // print_bytes!("Child: ", &child_label);
                 nodes
                     .get_mut(&child_label)
                     .unwrap()
@@ -226,7 +235,7 @@ impl Reactor {
         }
     }
 
-    pub fn paths_out(&self) -> u64 {
+    pub fn paths_to(&self, end: NodeLabel) -> u64 {
         // for node in &self.nodes {
         //     dbg!(bytes_to_str!(&node.1.label));
         //     dbg!(&node.1.ways_to_get_here);
@@ -234,14 +243,10 @@ impl Reactor {
         //         dbg!(bytes_to_str!(child));
         //     }
         // }
-        self.nodes
-            .get(&ENDING_LABEL)
-            .unwrap()
-            .ways_to_get_here
-            .unwrap()
+        self.nodes.get(&end).unwrap().ways_to_get_here.unwrap()
     }
 
-    pub fn paths_out_with_dac_and_fft(&self) -> u64 {
+    pub fn paths_to_with_dac_and_fft(&self, end: NodeLabel) -> u64 {
         // for node in &self.nodes {
         //     dbg!(bytes_to_str!(&node.1.label));
         //     dbg!(&node.1.ways_to_get_here);
@@ -249,8 +254,8 @@ impl Reactor {
         //         dbg!(bytes_to_str!(child));
         //     }
         // }
-        dbg!(self.nodes.get(&ENDING_LABEL).unwrap());
-        self.nodes.get(&ENDING_LABEL).unwrap().specific_knowledge[BOTH]
+        dbg!(self.nodes.get(&end).unwrap());
+        self.nodes.get(&end).unwrap().specific_knowledge[BOTH]
     }
 }
 
