@@ -1,5 +1,5 @@
 use nalgebra::{Vector3, vector};
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::{collections::HashMap, num};
 
 const FFT: usize = 0;
@@ -165,7 +165,11 @@ impl Reactor {
 
     pub fn explore(&mut self) {
         let starting_clone = self.exploration_queue[0];
+        let mut hash_set: HashSet<NodeLabel> = HashSet::new();
+        hash_set.insert(starting_clone);
+
         while let Some(curr_node_label) = self.exploration_queue.pop_front() {
+            hash_set.remove(&curr_node_label);
             let curr_node = self.nodes.get(&curr_node_label).unwrap();
 
             let parents = curr_node.parent_labels.clone();
@@ -174,21 +178,25 @@ impl Reactor {
                 self.nodes.get_mut(parent).unwrap().ways_to_get_here = Some(0);
                 let grandparents = self.nodes.get(parent).unwrap().parent_labels.clone();
                 for grandparent in grandparents {
-                    if !self.exploration_queue.contains(&grandparent) {
+                    if !hash_set.contains(&grandparent) {
                         self.exploration_queue.push_back(grandparent);
+                        hash_set.insert(grandparent);
                     }
                 }
             }
         }
+
         self.exploration_queue.push_front(starting_clone);
+        hash_set.insert(starting_clone);
 
         while let Some(curr_node_label) = self.exploration_queue.pop_front() {
+            hash_set.remove(&curr_node_label);
             let curr_node = self.nodes.get(&curr_node_label).unwrap();
 
-            // TODO: EXPENSIVE!!!! Fix later
             for child in &curr_node.children_labels {
-                if !self.exploration_queue.contains(child) {
+                if !hash_set.contains(child) {
                     self.exploration_queue.push_back(*child);
+                    hash_set.insert(*child);
                 }
             }
 
@@ -203,7 +211,10 @@ impl Reactor {
             for parent_node_label in &curr_node.parent_labels {
                 let parent_node = self.nodes.get(parent_node_label).unwrap();
                 if parent_node.is_not_explored() {
-                    self.exploration_queue.push_front(*parent_node_label);
+                    if !hash_set.contains(parent_node_label) {
+                        self.exploration_queue.push_front(*parent_node_label);
+                        hash_set.insert(*parent_node_label);
+                    }
                     curr_node_can_be_explored = false;
                 } else {
                     parent_knowledge_vec.push((
